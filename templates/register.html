@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+
+{% block title %}Register | Bella Vista Salon{% endblock %}
+
+{% block content %}
+<h1>Create an Account</h1>
+<p>Register as a client to request and view your appointments.</p>
+
+<form method="post">
+    <label>
+        Username
+        <input name="username" value="{{ request.form.get('username', '') }}" required>
+    </label>
+
+    <label>
+        Password
+        <input name="password" type="password" minlength="8" required>
+    </label>
+
+    <button type="submit">Register</button>
+</form>
+{% endblock %}
