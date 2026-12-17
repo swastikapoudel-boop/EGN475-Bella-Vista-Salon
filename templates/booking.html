@@ -10,6 +10,18 @@
     your request before it is confirmed.
 </p>
 
+<ol class="booking-steps" aria-label="Appointment request steps">
+    <li><strong>1. Your details</strong><small>Name and email</small></li>
+    <li><strong>2. Appointment</strong><small>Service, date, and time</small></li>
+    <li><strong>3. Confirmation</strong><small>Staff reviews your request</small></li>
+</ol>
+
+<article>
+    <strong>Before you begin:</strong>
+    appointments are available from 9:00 AM through 5:30 PM. Submitting
+    this form sends a request; it is not confirmed until staff approves it.
+</article>
+
 <form method="post">
     <label for="client_name">
         Your name
@@ -45,6 +57,7 @@
                     {% endif %}
                 >
                     {{ service["name"] }} — {{ service["duration"] }} minutes
+                    — ${{ "%.2f"|format(service["price"]) }}
                 </option>
             {% endfor %}
         </select>
