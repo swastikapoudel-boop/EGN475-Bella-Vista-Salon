@@ -16,6 +16,16 @@ assert result.exit_code == 0
 
 client = app.test_client()
 
+# The seeded staff password is stored as a hash, not readable text.
+with app.app_context():
+    from app import get_db
+
+    staff = get_db().execute(
+        "SELECT password_hash FROM users WHERE username = ?",
+        ("staff",),
+    ).fetchone()
+    assert staff["password_hash"].startswith("scrypt:")
+
 # Guests must log in before opening protected pages.
 response = client.get("/appointments")
 assert response.status_code == 302
@@ -49,6 +59,33 @@ assert b"Incorrect username or password" in response.data
 client.post("/login", data={"username": "swastika", "password": "password123"})
 response = client.get("/staff/services")
 assert response.status_code == 403
+
+# The first client can create and see an appointment.
+response = client.post(
+    "/book",
+    data={
+        "client_name": "Swastika",
+        "email": "swastika@example.com",
+        "service_id": "1",
+        "appointment_date": "2027-01-15",
+        "appointment_time": "10:00",
+    },
+    follow_redirects=True,
+)
+assert b"Women&#39;s Haircut" in response.data
+
+# A second client cannot see the first client's appointment.
+client.get("/logout")
+client.post(
+    "/register",
+    data={"username": "secondclient", "password": "password456"},
+)
+client.post(
+    "/login",
+    data={"username": "secondclient", "password": "password456"},
+)
+response = client.get("/appointments")
+assert b"Women&#39;s Haircut" not in response.data
 
 # A missing page uses the custom 404 template.
 response = client.get("/does-not-exist")
