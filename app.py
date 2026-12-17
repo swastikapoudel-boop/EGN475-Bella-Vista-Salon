@@ -1,0 +1,382 @@
+import os
+import sqlite3
+from datetime import date, time
+
+from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
+
+ALLOWED_STATUS_CHANGES = {
+    "requested": ["confirmed", "canceled"],
+    "confirmed": ["completed", "canceled"],
+    "completed": [],
+    "canceled": [],
+}
+app = Flask(__name__, instance_relative_config=True)
+
+app.config.from_mapping(
+    DATABASE=os.path.join(app.instance_path, "salon.sqlite"),
+    SECRET_KEY="dev",
+)
+
+os.makedirs(app.instance_path, exist_ok=True)
+
+
+def get_db():
+    if "db" not in g:
+        g.db = sqlite3.connect(app.config["DATABASE"])
+        g.db.row_factory = sqlite3.Row
+
+    return g.db
+
+
+def close_db(error=None):
+    db = g.pop("db", None)
+
+    if db is not None:
+        db.close()
+
+
+def init_db():
+    db = get_db()
+
+    with app.open_resource("schema.sql") as schema_file:
+        db.executescript(schema_file.read().decode("utf-8"))
+
+
+@app.cli.command("init-db")
+def init_db_command():
+    init_db()
+    print("Initialized the salon database.")
+
+
+app.teardown_appcontext(close_db)
+
+
+@app.route("/")
+def home():
+    return render_template("index.html")
+
+
+@app.route("/services")
+def services():
+    service_rows = get_db().execute(
+        """
+        SELECT id, name, description, duration, price
+        FROM services
+        WHERE active = 1
+        ORDER BY name
+        """
+    ).fetchall()
+
+    return render_template("services.html", services=service_rows)
+
+
+@app.route("/book", methods=("GET", "POST"))
+def book_appointment():
+    db = get_db()
+    service_rows = db.execute(
+        """
+        SELECT id, name, duration, price
+        FROM services
+        WHERE active = 1
+        ORDER BY name
+        """
+    ).fetchall()
+
+    if request.method == "POST":
+        client_name = request.form.get("client_name", "").strip()
+        email = request.form.get("email", "").strip()
+        service_id = request.form.get("service_id", type=int)
+        appointment_date = request.form.get("appointment_date", "").strip()
+        appointment_time = request.form.get("appointment_time", "").strip()
+
+        error = None
+        valid_service = None
+
+        if service_id is not None:
+            valid_service = db.execute(
+                "SELECT id FROM services WHERE id = ? AND active = 1",
+                (service_id,),
+            ).fetchone()
+
+        if not client_name:
+            error = "Your name is required."
+        elif not email or "@" not in email:
+            error = "Enter a valid email address."
+        elif valid_service is None:
+            error = "Choose an available service."
+        elif not appointment_date:
+            error = "Choose an appointment date."
+        elif not appointment_time:
+            error = "Choose an appointment time."
+
+        if error is None:
+            try:
+                selected_date = date.fromisoformat(appointment_date)
+            except ValueError:
+                error = "Enter a valid appointment date."
+
+        if error is None and selected_date < date.today():
+            error = "Appointment date cannot be in the past."
+
+        if error is None:
+            try:
+                selected_time = time.fromisoformat(appointment_time)
+            except ValueError:
+                error = "Enter a valid appointment time."
+
+        if error is None:
+            opening_time = time(9, 0)
+            closing_time = time(17, 30)
+
+            if selected_time < opening_time or selected_time > closing_time:
+                error = "Appointment time must be between 9:00 AM and 5:30 PM."
+
+        if error is None:
+            db.execute(
+                """
+                INSERT INTO appointments (
+                    client_name,
+                    email,
+                    service_id,
+                    appointment_date,
+                    appointment_time,
+                    status
+                )
+                VALUES (?, ?, ?, ?, ?, 'requested')
+                """,
+                (
+                    client_name,
+                    email,
+                    service_id,
+                    appointment_date,
+                    appointment_time,
+                ),
+            )
+            db.commit()
+            flash("Your appointment request was saved.")
+            return redirect(url_for("appointments"))
+
+        flash(error)
+
+    selected_service_id = request.args.get("service_id", type=int)
+    return render_template(
+        "booking.html",
+        services=service_rows,
+        selected_service_id=selected_service_id,
+    )
+
+def validate_service(form):
+    errors = []
+
+    name = form.get("name", "").strip()
+    description = form.get("description", "").strip()
+    duration = form.get("duration", type=int)
+    price = form.get("price", type=float)
+
+    if not name:
+        errors.append("Service name is required.")
+
+    if duration is None or duration < 15 or duration > 240:
+        errors.append("Duration must be between 15 and 240 minutes.")
+
+    if price is None or price <= 0:
+        errors.append("Price must be greater than $0.")
+
+    # Our additional validation rule
+    if len(description) < 10:
+        errors.append("Description must contain at least 10 characters.")
+
+    service = {
+        "name": name,
+        "description": description,
+        "duration": duration,
+        "price": price,
+    }
+
+    return errors, service
+
+@app.route("/appointments")
+def appointments():
+    appointment_rows = get_db().execute(
+        """
+        SELECT
+            appointments.id,
+            appointments.client_name,
+            appointments.email,
+            appointments.appointment_date,
+            appointments.appointment_time,
+            appointments.status,
+            services.name AS service_name
+        FROM appointments
+        JOIN services ON services.id = appointments.service_id
+        ORDER BY appointments.appointment_date, appointments.appointment_time
+        """
+    ).fetchall()
+
+    return render_template("appointments.html", appointments=appointment_rows)
+
+
+@app.route("/staff/services", methods=["GET", "POST"])
+def manage_services():
+    db = get_db()
+
+    if request.method == "POST":
+        errors, service = validate_service(request.form)
+
+        if not errors:
+            db.execute(
+                """
+                INSERT INTO services (name, description, duration, price, active)
+                VALUES (?, ?, ?, ?, 1)
+                """,
+                (
+                    service["name"],
+                    service["description"],
+                    service["duration"],
+                    service["price"],
+                ),
+            )
+            db.commit()
+            flash("Service added successfully.")
+            return redirect(url_for("manage_services"))
+
+        services = db.execute(
+            "SELECT * FROM services ORDER BY name"
+        ).fetchall()
+
+        return render_template(
+            "services_admin.html",
+            services=services,
+            errors=errors,
+            form_data=service,
+        )
+
+    services = db.execute(
+        "SELECT * FROM services ORDER BY name"
+    ).fetchall()
+
+    return render_template(
+        "services_admin.html",
+        services=services,
+        errors=[],
+        form_data={},
+    )
+
+@app.route("/staff/services/<int:service_id>/edit", methods=["GET", "POST"])
+def edit_service(service_id):
+    db = get_db()
+
+    service = db.execute(
+        "SELECT * FROM services WHERE id = ?",
+        (service_id,),
+    ).fetchone()
+
+    if service is None:
+        abort(404)
+
+    if request.method == "POST":
+        errors, form_data = validate_service(request.form)
+
+        if not errors:
+            db.execute(
+                """
+                UPDATE services
+                SET name = ?, description = ?, duration = ?, price = ?
+                WHERE id = ?
+                """,
+                (
+                    form_data["name"],
+                    form_data["description"],
+                    form_data["duration"],
+                    form_data["price"],
+                    service_id,
+                ),
+            )
+            db.commit()
+            flash("Service updated successfully.")
+            return redirect(url_for("manage_services"))
+
+        return render_template(
+            "service_form.html",
+            service=form_data,
+            errors=errors,
+        )
+
+    return render_template(
+        "service_form.html",
+        service=service,
+        errors=[],
+    )
+    
+@app.route("/staff/services/<int:service_id>/delete", methods=["POST"])
+def delete_service(service_id):
+    db = get_db()
+
+    service = db.execute(
+        "SELECT * FROM services WHERE id = ?",
+        (service_id,),
+    ).fetchone()
+
+    if service is None:
+        abort(404)
+
+    appointment_count = db.execute(
+        "SELECT COUNT(*) FROM appointments WHERE service_id = ?",
+        (service_id,),
+    ).fetchone()[0]
+
+    if appointment_count > 0:
+        db.execute(
+            "UPDATE services SET active = 0 WHERE id = ?",
+            (service_id,),
+        )
+        flash("Service has appointments, so it was marked unavailable.")
+    else:
+        db.execute(
+            "DELETE FROM services WHERE id = ?",
+            (service_id,),
+        )
+        flash("Service deleted successfully.")
+
+    db.commit()
+    return redirect(url_for("manage_services"))
+
+@app.route("/appointments/<int:appointment_id>/status", methods=["POST"])
+def change_appointment_status(appointment_id):
+    db = get_db()
+
+    appointment = db.execute(
+        "SELECT * FROM appointments WHERE id = ?",
+        (appointment_id,),
+    ).fetchone()
+
+    if appointment is None:
+        abort(404)
+
+    current_status = appointment["status"]
+    new_status = request.form.get("status", "").strip()
+
+    allowed_statuses = ALLOWED_STATUS_CHANGES.get(current_status, [])
+
+    if new_status not in allowed_statuses:
+        flash("That status change is not allowed.")
+        return redirect(url_for("appointments"))
+
+    result = db.execute(
+        """
+        UPDATE appointments
+        SET status = ?
+        WHERE id = ? AND status = ?
+        """,
+        (new_status, appointment_id, current_status),
+    )
+
+    if result.rowcount != 1:
+        db.rollback()
+        flash("The appointment changed in another tab. Please try again.")
+        return redirect(url_for("appointments"))
+
+    db.commit()
+    flash(f"Appointment status changed to {new_status}.")
+    return redirect(url_for("appointments"))
+    return redirect(url_for("appointments"))
