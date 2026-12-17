@@ -2,7 +2,8 @@ import os
 import sqlite3
 from datetime import date, time
 
-from flask import Flask, abort, flash, g, redirect, render_template, request, url_for
+from flask import Flask, abort, flash, g, redirect, render_template, request, session, url_for
+from werkzeug.security import generate_password_hash
 
 ALLOWED_STATUS_CHANGES = {
     "requested": ["confirmed", "canceled"],
@@ -45,7 +46,14 @@ def init_db():
 @app.cli.command("init-db")
 def init_db_command():
     init_db()
+    db = get_db()
+    db.execute(
+        "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
+        ("staff", generate_password_hash("salonstaff"), "staff"),
+    )
+    db.commit()
     print("Initialized the salon database.")
+    print("Staff login: staff / salonstaff")
 
 
 app.teardown_appcontext(close_db)

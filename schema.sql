@@ -1,5 +1,13 @@
-DROP TABLE IF EXISTS services;
 DROP TABLE IF EXISTS appointments;
+DROP TABLE IF EXISTS services;
+DROP TABLE IF EXISTS users;
+
+CREATE TABLE users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT UNIQUE NOT NULL,
+    password_hash TEXT NOT NULL,
+    role TEXT NOT NULL CHECK (role IN ('client', 'staff'))
+);
 
 CREATE TABLE services (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -18,6 +26,8 @@ CREATE TABLE appointments (
     appointment_date TEXT NOT NULL,
     appointment_time TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'requested',
+    user_id INTEGER NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users (id),
     FOREIGN KEY (service_id) REFERENCES services (id)
 );
 
