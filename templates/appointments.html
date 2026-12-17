@@ -3,12 +3,16 @@
 {% block title %}Appointments | Bella Vista Salon{% endblock %}
 
 {% block content %}
-<h1>Appointments</h1>
+<h1>{{ "Staff Calendar" if g.user["role"] == "staff" else "My Appointments" }}</h1>
 
 {% if appointments %}
     <p>
-        Review requests from top to bottom. Yellow requests need a staff
-        decision; blue appointments are confirmed and ready to complete.
+        {% if g.user["role"] == "staff" %}
+            Review requests from top to bottom. Yellow requests need a staff
+            decision; blue appointments are confirmed and ready to complete.
+        {% else %}
+            These are the appointments requested from your account.
+        {% endif %}
     </p>
 
     <section class="status-summary" aria-label="Appointment status summary">
@@ -27,7 +31,7 @@
                     <th>Client</th>
                     <th>Service</th>
                     <th>Status</th>
-                    <th>Actions</th>
+                    {% if g.user["role"] == "staff" %}<th>Actions</th>{% endif %}
                 </tr>
             </thead>
             <tbody>
@@ -42,6 +46,7 @@
                                 {{ appointment["status"]|title }}
                             </span>
                         </td>
+                        {% if g.user["role"] == "staff" %}
                         <td class="appointment-actions">
                             {% if appointment["status"] == "requested" %}
                                 <form method="post" action="{{ url_for('change_appointment_status', appointment_id=appointment['id']) }}">
@@ -69,6 +74,7 @@
                                 No more actions
                             {% endif %}
                         </td>
+                        {% endif %}
                     </tr>
                 {% endfor %}
             </tbody>
