@@ -61,6 +61,16 @@ def init_db_command():
 app.teardown_appcontext(close_db)
 
 
+@app.errorhandler(403)
+def forbidden(error):
+    return render_template("403.html"), 403
+
+
+@app.errorhandler(404)
+def page_not_found(error):
+    return render_template("404.html"), 404
+
+
 @app.before_request
 def load_logged_in_user():
     user_id = session.get("user_id")
