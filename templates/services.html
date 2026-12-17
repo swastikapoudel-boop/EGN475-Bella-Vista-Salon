@@ -17,11 +17,11 @@
 
         <p>{{ service["description"] }}</p>
 
-        <p>
-            <strong>
-                {{ service["duration"] }} minutes ·
+        <p class="service-meta">
+            <mark class="price-badge">
                 ${{ "%.2f"|format(service["price"]) }}
-            </strong>
+            </mark>
+            <strong>{{ service["duration"] }} minutes</strong>
         </p>
 
         <a
