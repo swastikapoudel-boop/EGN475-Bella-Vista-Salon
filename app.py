@@ -133,6 +133,29 @@ def logout():
     return redirect(url_for("home"))
 
 
+def login_required(view):
+    @functools.wraps(view)
+    def wrapped_view(**kwargs):
+        if g.user is None:
+            flash("Please log in to continue.")
+            return redirect(url_for("login"))
+
+        return view(**kwargs)
+
+    return wrapped_view
+
+
+def staff_required(view):
+    @functools.wraps(view)
+    def wrapped_view(**kwargs):
+        if g.user["role"] != "staff":
+            abort(403)
+
+        return view(**kwargs)
+
+    return wrapped_view
+
+
 @app.route("/")
 def home():
     return render_template("index.html")
@@ -153,6 +176,7 @@ def services():
 
 
 @app.route("/book", methods=("GET", "POST"))
+@login_required
 def book_appointment():
     db = get_db()
     service_rows = db.execute(
@@ -222,9 +246,10 @@ def book_appointment():
                     service_id,
                     appointment_date,
                     appointment_time,
-                    status
+                    status,
+                    user_id
                 )
-                VALUES (?, ?, ?, ?, ?, 'requested')
+                VALUES (?, ?, ?, ?, ?, 'requested', ?)
                 """,
                 (
                     client_name,
@@ -232,6 +257,7 @@ def book_appointment():
                     service_id,
                     appointment_date,
                     appointment_time,
+                    g.user["id"],
                 ),
             )
             db.commit()
@@ -278,9 +304,11 @@ def validate_service(form):
     return errors, service
 
 @app.route("/appointments")
+@login_required
 def appointments():
-    appointment_rows = get_db().execute(
-        """
+    db = get_db()
+
+    appointment_query = """
         SELECT
             appointments.id,
             appointments.client_name,
@@ -291,9 +319,18 @@ def appointments():
             services.name AS service_name
         FROM appointments
         JOIN services ON services.id = appointments.service_id
-        ORDER BY appointments.appointment_date, appointments.appointment_time
-        """
-    ).fetchall()
+    """
+
+    if g.user["role"] == "staff":
+        appointment_rows = db.execute(
+            appointment_query + " ORDER BY appointments.appointment_date, appointments.appointment_time"
+        ).fetchall()
+    else:
+        appointment_rows = db.execute(
+            appointment_query
+            + " WHERE appointments.user_id = ? ORDER BY appointments.appointment_date, appointments.appointment_time",
+            (g.user["id"],),
+        ).fetchall()
 
     status_counts = {
         "requested": 0,
@@ -312,6 +349,8 @@ def appointments():
 
 
 @app.route("/staff/services", methods=["GET", "POST"])
+@login_required
+@staff_required
 def manage_services():
     db = get_db()
 
@@ -358,6 +397,8 @@ def manage_services():
     )
 
 @app.route("/staff/services/<int:service_id>/edit", methods=["GET", "POST"])
+@login_required
+@staff_required
 def edit_service(service_id):
     db = get_db()
 
@@ -404,6 +445,8 @@ def edit_service(service_id):
     )
     
 @app.route("/staff/services/<int:service_id>/delete", methods=["POST"])
+@login_required
+@staff_required
 def delete_service(service_id):
     db = get_db()
 
@@ -437,6 +480,8 @@ def delete_service(service_id):
     return redirect(url_for("manage_services"))
 
 @app.route("/appointments/<int:appointment_id>/status", methods=["POST"])
+@login_required
+@staff_required
 def change_appointment_status(appointment_id):
     db = get_db()
 
