@@ -213,7 +213,20 @@ def appointments():
         """
     ).fetchall()
 
-    return render_template("appointments.html", appointments=appointment_rows)
+    status_counts = {
+        "requested": 0,
+        "confirmed": 0,
+        "completed": 0,
+        "canceled": 0,
+    }
+    for appointment in appointment_rows:
+        status_counts[appointment["status"]] += 1
+
+    return render_template(
+        "appointments.html",
+        appointments=appointment_rows,
+        status_counts=status_counts,
+    )
 
 
 @app.route("/staff/services", methods=["GET", "POST"])

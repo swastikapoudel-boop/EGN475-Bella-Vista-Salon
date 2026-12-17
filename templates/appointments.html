@@ -6,6 +6,18 @@
 <h1>Appointments</h1>
 
 {% if appointments %}
+    <p>
+        Review requests from top to bottom. Yellow requests need a staff
+        decision; blue appointments are confirmed and ready to complete.
+    </p>
+
+    <section class="status-summary" aria-label="Appointment status summary">
+        <article><strong>{{ status_counts["requested"] }}</strong>Requested</article>
+        <article><strong>{{ status_counts["confirmed"] }}</strong>Confirmed</article>
+        <article><strong>{{ status_counts["completed"] }}</strong>Completed</article>
+        <article><strong>{{ status_counts["canceled"] }}</strong>Canceled</article>
+    </section>
+
     <figure>
         <table>
             <thead>
@@ -25,12 +37,16 @@
                         <td>{{ appointment["appointment_time"] }}</td>
                         <td>{{ appointment["client_name"] }}</td>
                         <td>{{ appointment["service_name"] }}</td>
-                        <td>{{ appointment["status"]|title }}</td>
                         <td>
+                            <span class="status-badge status-{{ appointment['status'] }}">
+                                {{ appointment["status"]|title }}
+                            </span>
+                        </td>
+                        <td class="appointment-actions">
                             {% if appointment["status"] == "requested" %}
                                 <form method="post" action="{{ url_for('change_appointment_status', appointment_id=appointment['id']) }}">
                                     <input type="hidden" name="status" value="confirmed">
-                                    <button type="submit">Confirm</button>
+                                    <button type="submit">Confirm request</button>
                                 </form>
 
                                 <form method="post" action="{{ url_for('change_appointment_status', appointment_id=appointment['id']) }}"
@@ -41,7 +57,7 @@
                             {% elif appointment["status"] == "confirmed" %}
                                 <form method="post" action="{{ url_for('change_appointment_status', appointment_id=appointment['id']) }}">
                                     <input type="hidden" name="status" value="completed">
-                                    <button type="submit">Complete</button>
+                                    <button type="submit">Mark completed</button>
                                 </form>
 
                                 <form method="post" action="{{ url_for('change_appointment_status', appointment_id=appointment['id']) }}"
