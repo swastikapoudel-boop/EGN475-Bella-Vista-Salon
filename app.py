@@ -166,6 +166,15 @@ def staff_required(view):
     return wrapped_view
 
 
+def valid_email(email):
+    """Check the basic shape of an email address."""
+    if email.count("@") != 1 or " " in email:
+        return False
+
+    local_part, domain = email.split("@")
+    return bool(local_part and domain and "." in domain)
+
+
 @app.route("/")
 def home():
     return render_template("index.html")
@@ -218,7 +227,7 @@ def book_appointment():
             error = "Your name is required."
         elif len(client_name) > 100:
             error = "Your name must be 100 characters or fewer."
-        elif not email or "@" not in email:
+        elif not valid_email(email):
             error = "Enter a valid email address."
         elif valid_service is None:
             error = "Choose an available service."

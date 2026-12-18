@@ -170,3 +170,17 @@ def test_very_long_client_name_is_rejected(app, client):
         count = get_db().execute("SELECT COUNT(*) FROM appointments").fetchone()[0]
         assert count == 0
 
+
+# REGRESSION BUG #3: an at-sign by itself is not a valid email address.
+def test_invalid_email_shape_is_rejected(app, client):
+    login(client)
+    form = valid_booking()
+    form["email"] = "@"
+
+    response = client.post("/book", data=form, follow_redirects=True)
+
+    assert b"Enter a valid email address." in response.data
+    with app.app_context():
+        count = get_db().execute("SELECT COUNT(*) FROM appointments").fetchone()[0]
+        assert count == 0
+
