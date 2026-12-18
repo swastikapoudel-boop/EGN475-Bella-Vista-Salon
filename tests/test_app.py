@@ -184,3 +184,19 @@ def test_invalid_email_shape_is_rejected(app, client):
         count = get_db().execute("SELECT COUNT(*) FROM appointments").fetchone()[0]
         assert count == 0
 
+
+# REGRESSION BUG #4: extremely long usernames should not create accounts.
+def test_very_long_registration_username_is_rejected(app, client):
+    response = client.post(
+        "/register",
+        data={"username": "u" * 500, "password": "password123"},
+        follow_redirects=True,
+    )
+
+    assert b"Username must be 50 characters or fewer." in response.data
+    with app.app_context():
+        count = get_db().execute(
+            "SELECT COUNT(*) FROM users WHERE LENGTH(username) = 500"
+        ).fetchone()[0]
+        assert count == 0
+

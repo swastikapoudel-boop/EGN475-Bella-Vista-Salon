@@ -93,6 +93,8 @@ def register():
 
         if not username:
             error = "Username is required."
+        elif len(username) > 50:
+            error = "Username must be 50 characters or fewer."
         elif len(password) < 8:
             error = "Password must be at least 8 characters."
 
