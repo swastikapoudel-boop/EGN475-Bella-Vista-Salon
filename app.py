@@ -529,4 +529,29 @@ def change_appointment_status(appointment_id):
     db.commit()
     flash(f"Appointment status changed to {new_status}.")
     return redirect(url_for("appointments"))
+
+
+@app.route("/appointments/<int:appointment_id>/cancel", methods=["POST"])
+@login_required
+def cancel_appointment(appointment_id):
+    db = get_db()
+
+    appointment = db.execute(
+        "SELECT * FROM appointments WHERE id = ? AND user_id = ?",
+        (appointment_id, g.user["id"]),
+    ).fetchone()
+
+    if appointment is None:
+        abort(404)
+
+    if appointment["status"] not in ["requested", "confirmed"]:
+        flash("This appointment can no longer be canceled.")
+        return redirect(url_for("appointments"))
+
+    db.execute(
+        "UPDATE appointments SET status = 'canceled' WHERE id = ? AND user_id = ?",
+        (appointment_id, g.user["id"]),
+    )
+    db.commit()
+    flash("Your appointment was canceled.")
     return redirect(url_for("appointments"))

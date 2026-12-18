@@ -31,7 +31,7 @@
                     <th>Client</th>
                     <th>Service</th>
                     <th>Status</th>
-                    {% if g.user["role"] == "staff" %}<th>Actions</th>{% endif %}
+                    <th>Actions</th>
                 </tr>
             </thead>
             <tbody>
@@ -72,6 +72,18 @@
                                 </form>
                             {% else %}
                                 No more actions
+                            {% endif %}
+                        </td>
+                        {% else %}
+                        <td class="appointment-actions">
+                            {% if appointment["status"] in ["requested", "confirmed"] %}
+                                <form method="post"
+                                      action="{{ url_for('cancel_appointment', appointment_id=appointment['id']) }}"
+                                      onsubmit="return confirm('Cancel this appointment?')">
+                                    <button type="submit">Cancel appointment</button>
+                                </form>
+                            {% else %}
+                                No actions available
                             {% endif %}
                         </td>
                         {% endif %}
