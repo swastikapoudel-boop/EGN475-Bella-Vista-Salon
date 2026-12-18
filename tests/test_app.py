@@ -200,3 +200,17 @@ def test_very_long_registration_username_is_rejected(app, client):
         ).fetchone()[0]
         assert count == 0
 
+
+# REGRESSION BUG #5: email addresses longer than 254 characters are rejected.
+def test_very_long_booking_email_is_rejected(app, client):
+    login(client)
+    form = valid_booking()
+    form["email"] = "a" * 250 + "@example.com"
+
+    response = client.post("/book", data=form, follow_redirects=True)
+
+    assert b"Email address must be 254 characters or fewer." in response.data
+    with app.app_context():
+        count = get_db().execute("SELECT COUNT(*) FROM appointments").fetchone()[0]
+        assert count == 0
+

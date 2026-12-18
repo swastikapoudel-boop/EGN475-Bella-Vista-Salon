@@ -231,6 +231,8 @@ def book_appointment():
             error = "Your name must be 100 characters or fewer."
         elif not valid_email(email):
             error = "Enter a valid email address."
+        elif len(email) > 254:
+            error = "Email address must be 254 characters or fewer."
         elif valid_service is None:
             error = "Choose an available service."
         elif not appointment_date:
