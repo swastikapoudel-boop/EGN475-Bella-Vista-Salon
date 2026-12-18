@@ -156,3 +156,17 @@ def test_duplicate_appointment_slot_is_rejected(app, client):
         count = get_db().execute("SELECT COUNT(*) FROM appointments").fetchone()[0]
         assert count == 1
 
+
+# REGRESSION BUG #2: very long names should not be stored in appointments.
+def test_very_long_client_name_is_rejected(app, client):
+    login(client)
+    form = valid_booking()
+    form["client_name"] = "S" * 500
+
+    response = client.post("/book", data=form, follow_redirects=True)
+
+    assert b"Your name must be 100 characters or fewer." in response.data
+    with app.app_context():
+        count = get_db().execute("SELECT COUNT(*) FROM appointments").fetchone()[0]
+        assert count == 0
+
