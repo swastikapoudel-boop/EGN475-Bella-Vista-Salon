@@ -61,6 +61,24 @@ try:
         ).fetchone()[0]
         assert status == "canceled"
 
+    with app.app_context():
+        db = get_db()
+        db.execute(
+            "INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)",
+            ("staff", generate_password_hash("staffpass123"), "staff"),
+        )
+        db.commit()
+
+    client.get("/logout")
+    client.post(
+        "/login",
+        data={"username": "staff", "password": "staffpass123"},
+    )
+    service_page = client.get("/staff/services")
+    assert b'minlength="10"' in service_page.data
+    assert b"Enter at least 10 characters" in service_page.data
+
     print("Finding 1 client cancellation test passed.")
+    print("Finding 2 visible description requirement test passed.")
 finally:
     os.unlink(database_file.name)

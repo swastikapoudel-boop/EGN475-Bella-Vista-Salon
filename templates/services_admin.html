@@ -26,7 +26,8 @@
 
     <label>
         Description
-        <textarea name="description" required>{{ form_data.get('description', '') }}</textarea>
+        <textarea name="description" minlength="10" required>{{ form_data.get('description', '') }}</textarea>
+        <small>Enter at least 10 characters, such as "Haircut for children."</small>
     </label>
 
     <label>

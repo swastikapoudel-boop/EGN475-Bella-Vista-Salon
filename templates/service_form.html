@@ -32,7 +32,8 @@
 
     <label>
         Description
-        <textarea name="description" required>{{ service['description'] }}</textarea>
+        <textarea name="description" minlength="10" required>{{ service['description'] }}</textarea>
+        <small>Enter at least 10 characters, such as "Haircut for children."</small>
     </label>
 
     <label>
