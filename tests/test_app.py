@@ -141,3 +141,18 @@ def test_logged_out_booking_redirects_to_login(app, client):
         count = get_db().execute("SELECT COUNT(*) FROM appointments").fetchone()[0]
         assert count == 0
 
+
+# REGRESSION BUG #1: the same date and time cannot be booked twice.
+def test_duplicate_appointment_slot_is_rejected(app, client):
+    login(client)
+    form = valid_booking()
+
+    first = client.post("/book", data=form)
+    second = client.post("/book", data=form, follow_redirects=True)
+
+    assert first.status_code == 302
+    assert b"That appointment time is already taken." in second.data
+    with app.app_context():
+        count = get_db().execute("SELECT COUNT(*) FROM appointments").fetchone()[0]
+        assert count == 1
+

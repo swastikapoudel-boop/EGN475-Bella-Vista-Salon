@@ -248,6 +248,20 @@ def book_appointment():
                 error = "Appointment time must be between 9:00 AM and 5:30 PM."
 
         if error is None:
+            existing_appointment = db.execute(
+                """
+                SELECT id FROM appointments
+                WHERE appointment_date = ?
+                  AND appointment_time = ?
+                  AND status != 'canceled'
+                """,
+                (appointment_date, appointment_time),
+            ).fetchone()
+
+            if existing_appointment is not None:
+                error = "That appointment time is already taken."
+
+        if error is None:
             db.execute(
                 """
                 INSERT INTO appointments (
